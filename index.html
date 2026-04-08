@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Craft Together — Game Setup Randomizer</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, 'Segoe UI', Helvetica, sans-serif;
+  background: #111;
+  color: #ccc;
+  min-height: 100vh;
+  padding: 2.5rem 1.5rem 4rem;
+}
+
+.container { max-width: 960px; margin: 0 auto; }
+
+h1 { text-align: center; font-size: 1.5rem; font-weight: 600; color: #eee; margin-bottom: 0.2rem; }
+.subtitle { text-align: center; font-size: 0.8rem; color: #555; margin-bottom: 2.2rem; }
+
+/* ── Controls ─────────────── */
+.controls { display: flex; gap: 0.6rem; justify-content: center; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; }
+.controls input {
+  background: #1a1a1a; border: 1px solid #2a2a2a; color: #ccc;
+  padding: 0.5rem 0.75rem; border-radius: 6px; width: 120px; font-size: 0.85rem; outline: none;
+  transition: border-color 0.2s;
+}
+.controls input:focus { border-color: #444; }
+.controls input::placeholder { color: #3a3a3a; }
+
+.btn {
+  font-size: 0.82rem; font-weight: 500; border: 1px solid #2a2a2a; border-radius: 6px;
+  padding: 0.5rem 1.1rem; cursor: pointer; background: #1a1a1a; color: #888; transition: all 0.2s;
+}
+.btn:hover { background: #202020; border-color: #3a3a3a; color: #bbb; }
+.btn-primary { background: #1e1e1e; color: #bbb; border-color: #363636; }
+.btn-primary:hover { background: #282828; }
+.btn:disabled { opacity: 0.3; cursor: default; }
+
+/* ── Seed ─────────────────── */
+.seed-tag { text-align: center; font-size: 0.68rem; color: #333; margin-bottom: 1.5rem; letter-spacing: 0.03em; }
+
+/* ── Goal ─────────────────── */
+.goal-area {
+  text-align: center; margin-bottom: 2.2rem;
+  opacity: 0; transform: translateY(5px); transition: all 0.45s ease;
+}
+.goal-area.visible { opacity: 1; transform: translateY(0); }
+.goal-label { font-size: 0.65rem; color: #444; text-transform: uppercase; letter-spacing: 0.18em; margin-bottom: 0.3rem; }
+.goal-emoji { font-size: 3.2rem; line-height: 1.2; }
+.goal-name { font-size: 1.1rem; font-weight: 600; color: #ddd; margin-top: 0.15rem; }
+
+/* ── Layout ───────────────── */
+.main-grid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 1.8rem; align-items: start; margin-bottom: 1.5rem; }
+
+/* ── Player cards ─────────── */
+.player-card {
+  background: #151515; border: 1px solid #222; border-radius: 12px; padding: 1.3rem;
+  opacity: 0; transform: translateY(6px); transition: all 0.4s ease;
+}
+.player-card.visible { opacity: 1; transform: translateY(0); }
+
+.player-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
+.player-dot { width: 8px; height: 8px; border-radius: 50%; }
+.p1-dot { background: #5588cc; }
+.p2-dot { background: #bb8833; }
+.player-name { font-size: 0.9rem; font-weight: 600; }
+.p1-name { color: #6699dd; }
+.p2-name { color: #cc9944; }
+
+.section-title {
+  font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.12em;
+  color: #3a3a3a; margin-bottom: 0.5rem; margin-top: 1rem;
+}
+.section-title:first-of-type { margin-top: 0; }
+
+/* ── Items ────────────────── */
+.item-list { display: flex; flex-wrap: wrap; gap: 0.4rem; min-height: 30px; }
+.item-pill {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.4rem 0.7rem; background: #1a1a1a; border: 1px solid #252525; border-radius: 8px;
+  color: #999;
+  opacity: 0; transform: translateY(3px); transition: all 0.3s ease;
+}
+.item-pill.visible { opacity: 1; transform: translateY(0); }
+.item-emoji { font-size: 1.3rem; line-height: 1; }
+.item-text { font-size: 0.82rem; }
+
+/* ── Recipes ──────────────── */
+.recipe-list { display: flex; flex-direction: column; gap: 0.3rem; }
+.recipe-row {
+  display: flex; align-items: center; gap: 0.3rem;
+  font-size: 0.78rem; color: #777; padding: 0.35rem 0.55rem; border-radius: 6px;
+  background: #171717; border: 1px solid #1e1e1e;
+  opacity: 0; transition: all 0.3s ease;
+}
+.recipe-row.visible { opacity: 1; }
+.recipe-emoji { font-size: 1.1rem; line-height: 1; }
+.recipe-text { font-size: 0.78rem; }
+.recipe-result-emoji { font-size: 1.2rem; line-height: 1; }
+
+/* ── Tech Tree ────────────── */
+.tree-area {
+  display: flex; flex-direction: column; align-items: center; gap: 0.2rem;
+  padding-top: 0.5rem; min-width: 280px;
+}
+.tree-tier-label {
+  font-size: 0.55rem; text-transform: uppercase; letter-spacing: 0.12em; color: #2a2a2a;
+  opacity: 0; transition: opacity 0.35s ease;
+}
+.tree-tier-label.visible { opacity: 1; }
+.tree-row { display: flex; gap: 0.5rem; justify-content: center; align-items: center; }
+.tree-connector { color: #2a2a2a; font-size: 0.8rem; opacity: 0; transition: opacity 0.3s ease; }
+.tree-connector.visible { opacity: 1; }
+.tree-node {
+  background: #181818; border: 1px solid #252525; border-radius: 10px;
+  padding: 0.5rem 0.9rem; text-align: center; min-width: 64px;
+  opacity: 0; transform: scale(0.92); transition: all 0.35s ease;
+}
+.tree-node.visible { opacity: 1; transform: scale(1); }
+.tree-node.p1-leaf { border-color: #2a3550; background: #141c28; }
+.tree-node.p2-leaf { border-color: #3a2e18; background: #1e1810; }
+.tree-node-emoji { font-size: 1.5rem; line-height: 1.2; }
+.tree-node-name { font-size: 0.62rem; color: #444; margin-top: 0.1rem; }
+.tree-spacer { width: 1rem; }
+.tree-plus { color: #2a2a2a; font-size: 0.7rem; opacity: 0; transition: opacity 0.3s ease; }
+.tree-plus.visible { opacity: 1; }
+
+/* ── Bottom panels ────────── */
+.toggles { display: flex; gap: 0.4rem; justify-content: center; margin-top: 1.5rem; }
+.toggle-btn {
+  font-size: 0.62rem; color: #3a3a3a; cursor: pointer; padding: 0.3rem 0.65rem;
+  border: 1px solid #1e1e1e; border-radius: 5px; background: #141414; transition: all 0.2s;
+}
+.toggle-btn:hover { border-color: #2a2a2a; color: #555; }
+
+.panel {
+  max-width: 960px; margin: 0.6rem auto 0;
+  background: #131313; border: 1px solid #1e1e1e; border-radius: 8px; padding: 0.9rem;
+  display: none;
+}
+.json-panel {
+  font-family: 'SF Mono', Consolas, monospace; font-size: 0.62rem; color: #555;
+  white-space: pre-wrap; word-break: break-all; max-height: 280px; overflow-y: auto;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Craft Together</h1>
+  <p class="subtitle">Game Setup Randomizer</p>
+
+  <div class="controls">
+    <input type="number" id="seedInput" placeholder="seed (optional)">
+    <button class="btn btn-primary" id="genBtn" onclick="startGenerate()">Generate</button>
+    <button class="btn" id="randBtn" onclick="startGenerate(true)">Random</button>
+  </div>
+
+  <div class="seed-tag" id="seedTag"></div>
+
+  <div class="goal-area" id="goalArea">
+    <div class="goal-label">Goal</div>
+    <div class="goal-emoji" id="goalEmoji"></div>
+    <div class="goal-name" id="goalName"></div>
+  </div>
+
+  <div class="main-grid">
+    <div class="player-card" id="p1Card">
+      <div class="player-header">
+        <span class="player-dot p1-dot"></span>
+        <span class="player-name p1-name">Player 1</span>
+      </div>
+      <div class="section-title">Inventory</div>
+      <div class="item-list" id="p1Inv"></div>
+      <div class="section-title" id="p1GoalTitle">Goal Recipes</div>
+      <div class="recipe-list" id="p1GoalRecipes"></div>
+      <div class="section-title" id="p1DecoyTitle">Decoy Recipes</div>
+      <div class="recipe-list" id="p1DecoyRecipes"></div>
+    </div>
+
+    <div class="tree-area" id="treeArea">
+      <div class="tree-tier-label" id="tl3">Tier 3 — Goal</div>
+      <div class="tree-row" id="tr3"></div>
+      <div class="tree-connector" id="c32">&darr;</div>
+      <div class="tree-tier-label" id="tl2">Tier 2</div>
+      <div class="tree-row" id="tr2"></div>
+      <div class="tree-row" style="gap:2rem;">
+        <div class="tree-connector" id="c21a">&darr;</div>
+        <div class="tree-connector" id="c21b">&darr;</div>
+      </div>
+      <div class="tree-tier-label" id="tl1">Tier 1 — Leaves</div>
+      <div class="tree-row" id="tr1"></div>
+    </div>
+
+    <div class="player-card" id="p2Card">
+      <div class="player-header">
+        <span class="player-dot p2-dot"></span>
+        <span class="player-name p2-name">Player 2</span>
+      </div>
+      <div class="section-title">Inventory</div>
+      <div class="item-list" id="p2Inv"></div>
+      <div class="section-title" id="p2GoalTitle">Goal Recipes</div>
+      <div class="recipe-list" id="p2GoalRecipes"></div>
+      <div class="section-title" id="p2DecoyTitle">Decoy Recipes</div>
+      <div class="recipe-list" id="p2DecoyRecipes"></div>
+    </div>
+  </div>
+
+  <div class="toggles">
+    <span class="toggle-btn" onclick="togglePanel('jsonPanel')">JSON</span>
+  </div>
+
+  <pre class="panel json-panel" id="jsonPanel"></pre>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════
+//  ITEMS
+// ══════════════════════════════════════════════════
+
+const ALL_ITEMS = [
+  { name: "Berry",   emoji: "\u{1FAD0}" },
+  { name: "Stone",   emoji: "\u{1FAA8}" },
+  { name: "Rope",    emoji: "\u{1FAA2}" },
+  { name: "Shell",   emoji: "\u{1F9AA}" },
+  { name: "Dust",    emoji: "\u{1F4A8}" },
+  { name: "Feather", emoji: "\u{1FAB6}" },
+  { name: "Lamp",    emoji: "\u{1F3EE}" },
+  { name: "Mirror",  emoji: "\u{1FA9E}" },
+  { name: "Drum",    emoji: "\u{1F941}" },
+  { name: "Pouch",   emoji: "\u{1F45D}" },
+  { name: "Tower",   emoji: "\u{1F5FC}" },
+  { name: "Garden",  emoji: "\u{1F3E1}" },
+];
+
+// ══════════════════════════════════════════════════
+//  SEEDED PRNG (mulberry32)
+// ══════════════════════════════════════════════════
+
+function mulberry32(seed) {
+  return function () {
+    seed |= 0;
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function createRng(seed) {
+  const next = mulberry32(seed);
+  return {
+    next,
+    nextInt(max) { return Math.floor(next() * max); },
+    nextBool() { return next() < 0.5; },
+    shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(next() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    },
+  };
+}
+
+// ══════════════════════════════════════════════════
+//  ALGORITHM
+// ══════════════════════════════════════════════════
+
+function pairKey(a, b) {
+  return a < b ? a + "+" + b : b + "+" + a;
+}
+
+function generateGameSetup(seed) {
+  const actualSeed = seed != null ? seed : Math.floor(Math.random() * 2 ** 32);
+  const rng = createRng(actualSeed);
+
+  // Step 1: Pick 7 distinct items from 12
+  const pool = [...ALL_ITEMS];
+  rng.shuffle(pool);
+  const treeItems = pool.slice(0, 7);
+  const nonTreeItems = pool.slice(7);
+
+  // Step 2: Assign to tree positions
+  const root = treeItems[0];
+  const mid = [treeItems[1], treeItems[2]];
+  const leaves = [treeItems[3], treeItems[4], treeItems[5], treeItems[6]];
+
+  const techTree = {
+    root: {
+      item: root,
+      children: [
+        { item: mid[0], children: [{ item: leaves[0] }, { item: leaves[1] }] },
+        { item: mid[1], children: [{ item: leaves[2] }, { item: leaves[3] }] },
+      ],
+    },
+  };
+
+  const realRecipes = [
+    { result: mid[0], ingredients: [leaves[0], leaves[1]] },
+    { result: mid[1], ingredients: [leaves[2], leaves[3]] },
+    { result: root, ingredients: [mid[0], mid[1]] },
+  ];
+
+  // Step 3: Split 4 leaves between players, 2 each
+  const shuffledLeaves = [...leaves];
+  rng.shuffle(shuffledLeaves);
+  const p1Leaves = [shuffledLeaves[0], shuffledLeaves[1]];
+  const p2Leaves = [shuffledLeaves[2], shuffledLeaves[3]];
+
+  // Step 4: Pick 2 distractors from 5 non-tree items
+  rng.shuffle(nonTreeItems);
+  const distractors = [nonTreeItems[0], nonTreeItems[1]];
+
+  // Step 5: 1 distractor each player
+  const distFlip = rng.nextBool();
+  const p1Dist = distractors[distFlip ? 0 : 1];
+  const p2Dist = distractors[distFlip ? 1 : 0];
+
+  const p1Inventory = rng.shuffle([...p1Leaves, p1Dist]);
+  const p2Inventory = rng.shuffle([...p2Leaves, p2Dist]);
+
+  // Step 6: Distribute 3 real recipes randomly
+  const p1Real = [];
+  const p2Real = [];
+  for (const r of realRecipes) {
+    if (rng.nextBool()) p1Real.push(r);
+    else p2Real.push(r);
+  }
+
+  // Step 7: Fill with fake recipes to reach 3 each
+  const allInv = [...p1Inventory, ...p2Inventory];
+  const allInvNames = new Set(allInv.map((i) => i.name));
+  const realResultNames = new Set(realRecipes.map((r) => r.result.name));
+  const realPairKeys = new Set(realRecipes.map((r) => pairKey(r.ingredients[0].name, r.ingredients[1].name)));
+
+  const excludedResults = new Set([...allInvNames, ...realResultNames]);
+  const validFakeResults = ALL_ITEMS.filter((i) => !excludedResults.has(i.name));
+
+  function makeFakes(count) {
+    if (count === 0) return [];
+    const pairs = [];
+    for (let i = 0; i < allInv.length; i++) {
+      for (let j = i + 1; j < allInv.length; j++) {
+        const key = pairKey(allInv[i].name, allInv[j].name);
+        if (!realPairKeys.has(key)) pairs.push([allInv[i], allInv[j]]);
+      }
+    }
+    rng.shuffle(pairs);
+
+    if (validFakeResults.length === 0) {
+      console.warn("No valid fake recipe results for seed " + actualSeed);
+      return [];
+    }
+
+    const usedKeys = new Set();
+    const fakes = [];
+    for (const pair of pairs) {
+      if (fakes.length >= count) break;
+      const key = pairKey(pair[0].name, pair[1].name);
+      if (usedKeys.has(key)) continue;
+      usedKeys.add(key);
+      const candidates = validFakeResults.filter(
+        (i) => i.name !== pair[0].name && i.name !== pair[1].name
+      );
+      if (candidates.length === 0) continue;
+      const result = candidates[rng.nextInt(candidates.length)];
+      fakes.push({ result, ingredients: [pair[0], pair[1]] });
+    }
+    if (fakes.length < count)
+      console.warn("Only " + fakes.length + "/" + count + " fakes for seed " + actualSeed);
+    return fakes;
+  }
+
+  const p1Fakes = makeFakes(3 - p1Real.length);
+  const p2Fakes = makeFakes(3 - p2Real.length);
+
+  const p1Recipes = rng.shuffle([...p1Real, ...p1Fakes]);
+  const p2Recipes = rng.shuffle([...p2Real, ...p2Fakes]);
+
+  return {
+    goal: { name: root.name, emoji: root.emoji },
+    player1: { inventory: p1Inventory, recipes: p1Recipes },
+    player2: { inventory: p2Inventory, recipes: p2Recipes },
+    techTree,
+    seed: actualSeed,
+    _realPairKeys: realPairKeys,
+    _p1Leaves: p1Leaves,
+    _p2Leaves: p2Leaves,
+  };
+}
+
+// ══════════════════════════════════════════════════
+//  ANIMATION
+// ══════════════════════════════════════════════════
+
+const animSpeed = 2;
+let animAbort = null;
+
+function wait(base) {
+  return new Promise((resolve, reject) => {
+    const id = setTimeout(resolve, base / animSpeed);
+    if (animAbort) {
+      const old = animAbort.fn;
+      animAbort.fn = () => { clearTimeout(id); if (old) old(); reject("abort"); };
+    }
+  });
+}
+
+function clearStage() {
+  ["p1Inv", "p2Inv", "p1GoalRecipes", "p1DecoyRecipes", "p2GoalRecipes", "p2DecoyRecipes",
+   "tr3", "tr2", "tr1"].forEach((id) => (document.getElementById(id).innerHTML = ""));
+  document.getElementById("goalArea").classList.remove("visible");
+  document.getElementById("p1Card").classList.remove("visible");
+  document.getElementById("p2Card").classList.remove("visible");
+  ["tl3", "tl2", "tl1", "c32", "c21a", "c21b",
+   "p1GoalTitle", "p1DecoyTitle", "p2GoalTitle", "p2DecoyTitle"].forEach((id) => {
+    const e = document.getElementById(id);
+    if (e) e.style.opacity = "0";
+  });
+  ["tl3", "tl2", "tl1", "c32", "c21a", "c21b"].forEach((id) =>
+    document.getElementById(id).classList.remove("visible")
+  );
+  document.getElementById("seedTag").textContent = "";
+}
+
+function n(tag, cls, html) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html) e.innerHTML = html;
+  return e;
+}
+
+function recipeHTML(r) {
+  return `<span class="recipe-emoji">${r.ingredients[0].emoji}</span>` +
+    `<span class="recipe-text">${r.ingredients[0].name}</span>` +
+    `<span class="recipe-text" style="color:#333;margin:0 0.1rem;">+</span>` +
+    `<span class="recipe-emoji">${r.ingredients[1].emoji}</span>` +
+    `<span class="recipe-text">${r.ingredients[1].name}</span>` +
+    `<span class="recipe-text" style="color:#333;margin:0 0.2rem;">=</span>` +
+    `<span class="recipe-result-emoji">${r.result.emoji}</span>` +
+    `<span class="recipe-text" style="font-weight:600;">${r.result.name}</span>`;
+}
+
+function showEl(id) {
+  const e = document.getElementById(id);
+  if (e) e.style.opacity = "1";
+}
+
+async function animate(setup) {
+  clearStage();
+  const abort = { fn: null };
+  animAbort = abort;
+
+  try {
+    document.getElementById("seedTag").textContent = "seed: " + setup.seed;
+
+    // Goal
+    await wait(120);
+    document.getElementById("goalEmoji").textContent = setup.goal.emoji;
+    document.getElementById("goalName").textContent = setup.goal.name;
+    document.getElementById("goalArea").classList.add("visible");
+    await wait(500);
+
+    // Player cards
+    document.getElementById("p1Card").classList.add("visible");
+    document.getElementById("p2Card").classList.add("visible");
+    await wait(250);
+
+    // ── Build tree ───────────
+    const tree = setup.techTree.root;
+
+    // Root
+    document.getElementById("tl3").classList.add("visible");
+    await wait(80);
+    const rootN = n("div", "tree-node",
+      `<div class="tree-node-emoji">${tree.item.emoji}</div><div class="tree-node-name">${tree.item.name}</div>`);
+    document.getElementById("tr3").appendChild(rootN);
+    await wait(20);
+    rootN.classList.add("visible");
+    await wait(300);
+
+    document.getElementById("c32").classList.add("visible");
+    await wait(160);
+
+    // Mid
+    document.getElementById("tl2").classList.add("visible");
+    await wait(80);
+    const m0 = n("div", "tree-node",
+      `<div class="tree-node-emoji">${tree.children[0].item.emoji}</div><div class="tree-node-name">${tree.children[0].item.name}</div>`);
+    const mp = n("span", "tree-plus", "+");
+    const m1 = n("div", "tree-node",
+      `<div class="tree-node-emoji">${tree.children[1].item.emoji}</div><div class="tree-node-name">${tree.children[1].item.name}</div>`);
+    const r2 = document.getElementById("tr2");
+    r2.append(m0, mp, m1);
+    await wait(20);
+    m0.classList.add("visible"); mp.classList.add("visible");
+    await wait(120);
+    m1.classList.add("visible");
+    await wait(300);
+
+    document.getElementById("c21a").classList.add("visible");
+    document.getElementById("c21b").classList.add("visible");
+    await wait(160);
+
+    // Leaves
+    document.getElementById("tl1").classList.add("visible");
+    await wait(80);
+    const r1el = document.getElementById("tr1");
+    const leafData = [
+      tree.children[0].children[0].item,
+      tree.children[0].children[1].item,
+      tree.children[1].children[0].item,
+      tree.children[1].children[1].item,
+    ];
+    const leafNodes = [];
+    for (let i = 0; i < 4; i++) {
+      const ld = leafData[i];
+      const nd = n("div", "tree-node",
+        `<div class="tree-node-emoji">${ld.emoji}</div><div class="tree-node-name">${ld.name}</div>`);
+      leafNodes.push(nd);
+      r1el.appendChild(nd);
+      if (i === 1) r1el.appendChild(n("span", "tree-spacer"));
+      if (i === 0 || i === 2) {
+        const p = n("span", "tree-plus", "+");
+        r1el.appendChild(p);
+        setTimeout(() => p.classList.add("visible"), 0);
+      }
+    }
+    await wait(20);
+    for (const nd of leafNodes) { nd.classList.add("visible"); await wait(80); }
+    await wait(300);
+
+    // Color leaves by player
+    const p1LeafNames = new Set(setup._p1Leaves.map((i) => i.name));
+    for (let i = 0; i < 4; i++) {
+      leafNodes[i].classList.add(p1LeafNames.has(leafData[i].name) ? "p1-leaf" : "p2-leaf");
+    }
+    await wait(300);
+
+    // ── Deal inventory ───────
+    const p1Inv = document.getElementById("p1Inv");
+    const p2Inv = document.getElementById("p2Inv");
+
+    for (const item of setup.player1.inventory) {
+      const pill = n("div", "item-pill",
+        `<span class="item-emoji">${item.emoji}</span><span class="item-text">${item.name}</span>`);
+      p1Inv.appendChild(pill);
+      await wait(30);
+      pill.classList.add("visible");
+      await wait(100);
+    }
+    for (const item of setup.player2.inventory) {
+      const pill = n("div", "item-pill",
+        `<span class="item-emoji">${item.emoji}</span><span class="item-text">${item.name}</span>`);
+      p2Inv.appendChild(pill);
+      await wait(30);
+      pill.classList.add("visible");
+      await wait(100);
+    }
+    await wait(250);
+
+    // ── Deal recipes (separated by type) ──
+    const realPairKeys = setup._realPairKeys;
+
+    function splitRecipes(recipes) {
+      const goal = [], decoy = [];
+      for (const r of recipes) {
+        const key = pairKey(r.ingredients[0].name, r.ingredients[1].name);
+        (realPairKeys.has(key) ? goal : decoy).push(r);
+      }
+      return { goal, decoy };
+    }
+
+    const p1Split = splitRecipes(setup.player1.recipes);
+    const p2Split = splitRecipes(setup.player2.recipes);
+
+    // P1 goal recipes
+    if (p1Split.goal.length > 0) {
+      showEl("p1GoalTitle");
+      const list = document.getElementById("p1GoalRecipes");
+      for (const r of p1Split.goal) {
+        const row = n("div", "recipe-row", recipeHTML(r));
+        list.appendChild(row);
+        await wait(30);
+        row.classList.add("visible");
+        await wait(90);
+      }
+    } else {
+      document.getElementById("p1GoalTitle").style.opacity = "0";
+    }
+
+    // P1 decoy recipes
+    if (p1Split.decoy.length > 0) {
+      showEl("p1DecoyTitle");
+      const list = document.getElementById("p1DecoyRecipes");
+      for (const r of p1Split.decoy) {
+        const row = n("div", "recipe-row", recipeHTML(r));
+        list.appendChild(row);
+        await wait(30);
+        row.classList.add("visible");
+        await wait(90);
+      }
+    } else {
+      document.getElementById("p1DecoyTitle").style.opacity = "0";
+    }
+
+    // P2 goal recipes
+    if (p2Split.goal.length > 0) {
+      showEl("p2GoalTitle");
+      const list = document.getElementById("p2GoalRecipes");
+      for (const r of p2Split.goal) {
+        const row = n("div", "recipe-row", recipeHTML(r));
+        list.appendChild(row);
+        await wait(30);
+        row.classList.add("visible");
+        await wait(90);
+      }
+    } else {
+      document.getElementById("p2GoalTitle").style.opacity = "0";
+    }
+
+    // P2 decoy recipes
+    if (p2Split.decoy.length > 0) {
+      showEl("p2DecoyTitle");
+      const list = document.getElementById("p2DecoyRecipes");
+      for (const r of p2Split.decoy) {
+        const row = n("div", "recipe-row", recipeHTML(r));
+        list.appendChild(row);
+        await wait(30);
+        row.classList.add("visible");
+        await wait(90);
+      }
+    } else {
+      document.getElementById("p2DecoyTitle").style.opacity = "0";
+    }
+
+    // JSON
+    const clean = {
+      goal: setup.goal,
+      player1: { inventory: setup.player1.inventory, recipes: setup.player1.recipes },
+      player2: { inventory: setup.player2.inventory, recipes: setup.player2.recipes },
+      techTree: setup.techTree,
+      seed: setup.seed,
+    };
+    document.getElementById("jsonPanel").textContent = JSON.stringify(clean, null, 2);
+  } catch (e) {
+    if (e === "abort") return;
+    throw e;
+  } finally {
+    animAbort = null;
+    document.getElementById("genBtn").disabled = false;
+    document.getElementById("randBtn").disabled = false;
+  }
+}
+
+function startGenerate(random) {
+  if (animAbort && animAbort.fn) animAbort.fn();
+  const input = document.getElementById("seedInput");
+  const seed = random
+    ? Math.floor(Math.random() * 2 ** 32)
+    : input.value !== "" ? parseInt(input.value) : undefined;
+  if (random && seed != null) input.value = seed;
+  document.getElementById("genBtn").disabled = true;
+  document.getElementById("randBtn").disabled = true;
+  animate(generateGameSetup(seed));
+}
+
+function togglePanel(id) {
+  const e = document.getElementById(id);
+  e.style.display = e.style.display === "block" ? "none" : "block";
+}
+
+startGenerate(true);
+</script>
+</body>
+</html>
