@@ -21,7 +21,7 @@ h1 { text-align: center; font-size: 1.5rem; font-weight: 600; color: #eee; margi
 .subtitle { text-align: center; font-size: 0.8rem; color: #555; margin-bottom: 2.2rem; }
 
 /* ── Controls ─────────────── */
-.controls { display: flex; gap: 0.6rem; justify-content: center; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; }
+.controls { display: flex; gap: 0.6rem; justify-content: center; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; }
 .controls input {
   background: #1a1a1a; border: 1px solid #2a2a2a; color: #ccc;
   padding: 0.5rem 0.75rem; border-radius: 6px; width: 120px; font-size: 0.85rem; outline: none;
@@ -38,6 +38,15 @@ h1 { text-align: center; font-size: 1.5rem; font-weight: 600; color: #eee; margi
 .btn-primary { background: #1e1e1e; color: #bbb; border-color: #363636; }
 .btn-primary:hover { background: #282828; }
 .btn:disabled { opacity: 0.3; cursor: default; }
+.btn-danger { color: #995555; border-color: #332222; }
+.btn-danger:hover { color: #bb6666; border-color: #442222; background: #1e1515; }
+
+/* ── Stats ────────────────── */
+.stats-bar {
+  text-align: center; font-size: 0.68rem; color: #444; margin-bottom: 1.5rem;
+  display: flex; gap: 1.2rem; justify-content: center; align-items: center;
+}
+.stats-bar span { color: #666; }
 
 /* ── Seed ─────────────────── */
 .seed-tag { text-align: center; font-size: 0.68rem; color: #333; margin-bottom: 1.5rem; letter-spacing: 0.03em; }
@@ -51,6 +60,12 @@ h1 { text-align: center; font-size: 1.5rem; font-weight: 600; color: #eee; margi
 .goal-label { font-size: 0.65rem; color: #444; text-transform: uppercase; letter-spacing: 0.18em; margin-bottom: 0.3rem; }
 .goal-emoji { font-size: 3.2rem; line-height: 1.2; }
 .goal-name { font-size: 1.1rem; font-weight: 600; color: #ddd; margin-top: 0.15rem; }
+
+/* ── Warning ──────────────── */
+.warning-msg {
+  text-align: center; font-size: 0.8rem; color: #aa6644; margin-bottom: 1.5rem;
+  display: none;
+}
 
 /* ── Layout ───────────────── */
 .main-grid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 1.8rem; align-items: start; margin-bottom: 1.5rem; }
@@ -73,6 +88,7 @@ h1 { text-align: center; font-size: 1.5rem; font-weight: 600; color: #eee; margi
 .section-title {
   font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.12em;
   color: #3a3a3a; margin-bottom: 0.5rem; margin-top: 1rem;
+  transition: opacity 0.3s ease;
 }
 .section-title:first-of-type { margin-top: 0; }
 
@@ -145,6 +161,10 @@ h1 { text-align: center; font-size: 1.5rem; font-weight: 600; color: #eee; margi
   font-family: 'SF Mono', Consolas, monospace; font-size: 0.62rem; color: #555;
   white-space: pre-wrap; word-break: break-all; max-height: 280px; overflow-y: auto;
 }
+.test-panel h3 { font-size: 0.72rem; color: #444; margin-bottom: 0.5rem; font-weight: 500; }
+.test-row { font-size: 0.72rem; padding: 0.18rem 0; }
+.test-pass { color: #5a9a6a; }
+.test-fail { color: #b05555; }
 </style>
 </head>
 <body>
@@ -157,8 +177,16 @@ h1 { text-align: center; font-size: 1.5rem; font-weight: 600; color: #eee; margi
     <input type="number" id="seedInput" placeholder="seed (optional)">
     <button class="btn btn-primary" id="genBtn" onclick="startGenerate()">Generate</button>
     <button class="btn" id="randBtn" onclick="startGenerate(true)">Random</button>
+    <button class="btn btn-danger" onclick="resetAndUpdate()">Reset</button>
+    <button class="btn" onclick="runAndShowTests()">Tests</button>
   </div>
 
+  <div class="stats-bar" id="statsBar">
+    Rules: <span id="rulesCount">0</span> &middot;
+    Games: <span id="gamesCount">0</span>
+  </div>
+
+  <div class="warning-msg" id="warningMsg"></div>
   <div class="seed-tag" id="seedTag"></div>
 
   <div class="goal-area" id="goalArea">
@@ -211,9 +239,11 @@ h1 { text-align: center; font-size: 1.5rem; font-weight: 600; color: #eee; margi
 
   <div class="toggles">
     <span class="toggle-btn" onclick="togglePanel('jsonPanel')">JSON</span>
+    <span class="toggle-btn" onclick="togglePanel('testPanel')">Test Results</span>
   </div>
 
   <pre class="panel json-panel" id="jsonPanel"></pre>
+  <div class="panel test-panel" id="testPanel"></div>
 </div>
 
 <script>
@@ -267,7 +297,7 @@ function createRng(seed) {
 }
 
 // ══════════════════════════════════════════════════
-//  ALGORITHM
+//  BASE ALGORITHM
 // ══════════════════════════════════════════════════
 
 function pairKey(a, b) {
@@ -278,13 +308,11 @@ function generateGameSetup(seed) {
   const actualSeed = seed != null ? seed : Math.floor(Math.random() * 2 ** 32);
   const rng = createRng(actualSeed);
 
-  // Step 1: Pick 7 distinct items from 12
   const pool = [...ALL_ITEMS];
   rng.shuffle(pool);
   const treeItems = pool.slice(0, 7);
   const nonTreeItems = pool.slice(7);
 
-  // Step 2: Assign to tree positions
   const root = treeItems[0];
   const mid = [treeItems[1], treeItems[2]];
   const leaves = [treeItems[3], treeItems[4], treeItems[5], treeItems[6]];
@@ -305,17 +333,14 @@ function generateGameSetup(seed) {
     { result: root, ingredients: [mid[0], mid[1]] },
   ];
 
-  // Step 3: Split 4 leaves between players, 2 each
   const shuffledLeaves = [...leaves];
   rng.shuffle(shuffledLeaves);
   const p1Leaves = [shuffledLeaves[0], shuffledLeaves[1]];
   const p2Leaves = [shuffledLeaves[2], shuffledLeaves[3]];
 
-  // Step 4: Pick 2 distractors from 5 non-tree items
   rng.shuffle(nonTreeItems);
   const distractors = [nonTreeItems[0], nonTreeItems[1]];
 
-  // Step 5: 1 distractor each player
   const distFlip = rng.nextBool();
   const p1Dist = distractors[distFlip ? 0 : 1];
   const p2Dist = distractors[distFlip ? 1 : 0];
@@ -323,7 +348,6 @@ function generateGameSetup(seed) {
   const p1Inventory = rng.shuffle([...p1Leaves, p1Dist]);
   const p2Inventory = rng.shuffle([...p2Leaves, p2Dist]);
 
-  // Step 6: Distribute 3 real recipes randomly
   const p1Real = [];
   const p2Real = [];
   for (const r of realRecipes) {
@@ -331,7 +355,6 @@ function generateGameSetup(seed) {
     else p2Real.push(r);
   }
 
-  // Step 7: Fill with fake recipes to reach 3 each
   const allInv = [...p1Inventory, ...p2Inventory];
   const allInvNames = new Set(allInv.map((i) => i.name));
   const realResultNames = new Set(realRecipes.map((r) => r.result.name));
@@ -351,10 +374,7 @@ function generateGameSetup(seed) {
     }
     rng.shuffle(pairs);
 
-    if (validFakeResults.length === 0) {
-      console.warn("No valid fake recipe results for seed " + actualSeed);
-      return [];
-    }
+    if (validFakeResults.length === 0) return [];
 
     const usedKeys = new Set();
     const fakes = [];
@@ -370,8 +390,6 @@ function generateGameSetup(seed) {
       const result = candidates[rng.nextInt(candidates.length)];
       fakes.push({ result, ingredients: [pair[0], pair[1]] });
     }
-    if (fakes.length < count)
-      console.warn("Only " + fakes.length + "/" + count + " fakes for seed " + actualSeed);
     return fakes;
   }
 
@@ -394,7 +412,162 @@ function generateGameSetup(seed) {
 }
 
 // ══════════════════════════════════════════════════
-//  ANIMATION
+//  REJECTION SAMPLING LAYER
+// ══════════════════════════════════════════════════
+
+const STORAGE_RULES = "craftTogether_rulesMap";
+const STORAGE_GAMES = "craftTogether_gamesSet";
+const MAX_RETRIES = 10000;
+
+function loadRulesMap() {
+  try {
+    const d = localStorage.getItem(STORAGE_RULES);
+    return d ? new Map(Object.entries(JSON.parse(d))) : new Map();
+  } catch { return new Map(); }
+}
+
+function saveRulesMap(map) {
+  localStorage.setItem(STORAGE_RULES, JSON.stringify(Object.fromEntries(map)));
+}
+
+function loadGamesSet() {
+  try {
+    const d = localStorage.getItem(STORAGE_GAMES);
+    return d ? new Set(JSON.parse(d)) : new Set();
+  } catch { return new Set(); }
+}
+
+function saveGamesSet(set) {
+  localStorage.setItem(STORAGE_GAMES, JSON.stringify([...set]));
+}
+
+let rulesMap = loadRulesMap();
+let gamesSet = loadGamesSet();
+
+function getAllRecipes(setup) {
+  return [...setup.player1.recipes, ...setup.player2.recipes];
+}
+
+function gameConfigKey(setup) {
+  const t = setup.techTree.root;
+  return [
+    t.item.name,
+    t.children[0].item.name, t.children[1].item.name,
+    t.children[0].children[0].item.name, t.children[0].children[1].item.name,
+    t.children[1].children[0].item.name, t.children[1].children[1].item.name,
+    "P1I:" + setup.player1.inventory.map(i => i.name).sort().join(","),
+    "P2I:" + setup.player2.inventory.map(i => i.name).sort().join(","),
+    "P1R:" + setup.player1.recipes.map(r =>
+      pairKey(r.ingredients[0].name, r.ingredients[1].name) + "=" + r.result.name
+    ).sort().join(";"),
+    "P2R:" + setup.player2.recipes.map(r =>
+      pairKey(r.ingredients[0].name, r.ingredients[1].name) + "=" + r.result.name
+    ).sort().join(";"),
+  ].join("|");
+}
+
+function checkConsistency(setup) {
+  const recipes = getAllRecipes(setup);
+
+  // Internal check: no two recipes in same game should map same pair to different results
+  const internal = new Map();
+  for (const r of recipes) {
+    const key = pairKey(r.ingredients[0].name, r.ingredients[1].name);
+    const existing = internal.get(key);
+    if (existing && existing !== r.result.name) {
+      return { ok: false, reason: "internal conflict: " + key };
+    }
+    internal.set(key, r.result.name);
+  }
+
+  // External check: no recipe should contradict an established rule
+  for (const r of recipes) {
+    const key = pairKey(r.ingredients[0].name, r.ingredients[1].name);
+    const existing = rulesMap.get(key);
+    if (existing && existing !== r.result.name) {
+      return { ok: false, reason: "rule conflict: " + key + " is " + existing + " not " + r.result.name };
+    }
+  }
+
+  // Duplicate check
+  if (gamesSet.has(gameConfigKey(setup))) {
+    return { ok: false, reason: "duplicate game" };
+  }
+
+  return { ok: true };
+}
+
+function acceptGame(setup) {
+  const recipes = getAllRecipes(setup);
+  for (const r of recipes) {
+    const key = pairKey(r.ingredients[0].name, r.ingredients[1].name);
+    rulesMap.set(key, r.result.name);
+  }
+  gamesSet.add(gameConfigKey(setup));
+  saveRulesMap(rulesMap);
+  saveGamesSet(gamesSet);
+}
+
+// Align fake recipe results with established rules before checking consistency.
+// This prevents fake recipes from being the bottleneck for cross-game consistency.
+function fixFakeRecipes(setup) {
+  const realPairKeys = setup._realPairKeys;
+  const allRecipes = getAllRecipes(setup);
+
+  for (const r of allRecipes) {
+    const key = pairKey(r.ingredients[0].name, r.ingredients[1].name);
+    if (realPairKeys.has(key)) continue; // real recipe — determined by tree, don't touch
+
+    const established = rulesMap.get(key);
+    if (!established || established === r.result.name) continue; // no conflict
+
+    // Fix: swap result to match the established rule
+    const item = ALL_ITEMS.find(i => i.name === established);
+    if (!item) return false;
+    if (established === r.ingredients[0].name || established === r.ingredients[1].name) return false;
+
+    r.result = item;
+  }
+  return true;
+}
+
+function generateConsistentGame(seed) {
+  let currentSeed = seed != null ? seed : Math.floor(Math.random() * 2 ** 32);
+
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    const setup = generateGameSetup(currentSeed);
+
+    // Try to fix fake recipes to match established rules
+    const fixed = fixFakeRecipes(setup);
+    if (fixed) {
+      const check = checkConsistency(setup);
+      if (check.ok) {
+        acceptGame(setup);
+        setup._attempts = attempt;
+        return setup;
+      }
+    }
+
+    currentSeed = (currentSeed + 1) >>> 0;
+  }
+
+  console.warn("Could not generate consistent game after " + MAX_RETRIES + " attempts. Rule space saturated.");
+  return null;
+}
+
+function getStats() {
+  return { rules: rulesMap.size, games: gamesSet.size };
+}
+
+function resetConsistencyData() {
+  rulesMap = new Map();
+  gamesSet = new Set();
+  localStorage.removeItem(STORAGE_RULES);
+  localStorage.removeItem(STORAGE_GAMES);
+}
+
+// ══════════════════════════════════════════════════
+//  UI
 // ══════════════════════════════════════════════════
 
 const animSpeed = 2;
@@ -408,6 +581,17 @@ function wait(base) {
       animAbort.fn = () => { clearTimeout(id); if (old) old(); reject("abort"); };
     }
   });
+}
+
+function updateStatsDisplay() {
+  const s = getStats();
+  document.getElementById("rulesCount").textContent = s.rules;
+  document.getElementById("gamesCount").textContent = s.games;
+}
+
+function resetAndUpdate() {
+  resetConsistencyData();
+  updateStatsDisplay();
 }
 
 function clearStage() {
@@ -425,9 +609,10 @@ function clearStage() {
     document.getElementById(id).classList.remove("visible")
   );
   document.getElementById("seedTag").textContent = "";
+  document.getElementById("warningMsg").style.display = "none";
 }
 
-function n(tag, cls, html) {
+function mk(tag, cls, html) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   if (html) e.innerHTML = html;
@@ -456,27 +641,27 @@ async function animate(setup) {
   animAbort = abort;
 
   try {
-    document.getElementById("seedTag").textContent = "seed: " + setup.seed;
+    // Seed + attempts info
+    let seedText = "seed: " + setup.seed;
+    if (setup._attempts && setup._attempts > 1) seedText += " (" + setup._attempts + " attempts)";
+    document.getElementById("seedTag").textContent = seedText;
 
-    // Goal
     await wait(120);
     document.getElementById("goalEmoji").textContent = setup.goal.emoji;
     document.getElementById("goalName").textContent = setup.goal.name;
     document.getElementById("goalArea").classList.add("visible");
     await wait(500);
 
-    // Player cards
     document.getElementById("p1Card").classList.add("visible");
     document.getElementById("p2Card").classList.add("visible");
     await wait(250);
 
-    // ── Build tree ───────────
     const tree = setup.techTree.root;
 
     // Root
     document.getElementById("tl3").classList.add("visible");
     await wait(80);
-    const rootN = n("div", "tree-node",
+    const rootN = mk("div", "tree-node",
       `<div class="tree-node-emoji">${tree.item.emoji}</div><div class="tree-node-name">${tree.item.name}</div>`);
     document.getElementById("tr3").appendChild(rootN);
     await wait(20);
@@ -489,10 +674,10 @@ async function animate(setup) {
     // Mid
     document.getElementById("tl2").classList.add("visible");
     await wait(80);
-    const m0 = n("div", "tree-node",
+    const m0 = mk("div", "tree-node",
       `<div class="tree-node-emoji">${tree.children[0].item.emoji}</div><div class="tree-node-name">${tree.children[0].item.name}</div>`);
-    const mp = n("span", "tree-plus", "+");
-    const m1 = n("div", "tree-node",
+    const mp = mk("span", "tree-plus", "+");
+    const m1 = mk("div", "tree-node",
       `<div class="tree-node-emoji">${tree.children[1].item.emoji}</div><div class="tree-node-name">${tree.children[1].item.name}</div>`);
     const r2 = document.getElementById("tr2");
     r2.append(m0, mp, m1);
@@ -511,21 +696,19 @@ async function animate(setup) {
     await wait(80);
     const r1el = document.getElementById("tr1");
     const leafData = [
-      tree.children[0].children[0].item,
-      tree.children[0].children[1].item,
-      tree.children[1].children[0].item,
-      tree.children[1].children[1].item,
+      tree.children[0].children[0].item, tree.children[0].children[1].item,
+      tree.children[1].children[0].item, tree.children[1].children[1].item,
     ];
     const leafNodes = [];
     for (let i = 0; i < 4; i++) {
       const ld = leafData[i];
-      const nd = n("div", "tree-node",
+      const nd = mk("div", "tree-node",
         `<div class="tree-node-emoji">${ld.emoji}</div><div class="tree-node-name">${ld.name}</div>`);
       leafNodes.push(nd);
       r1el.appendChild(nd);
-      if (i === 1) r1el.appendChild(n("span", "tree-spacer"));
+      if (i === 1) r1el.appendChild(mk("span", "tree-spacer"));
       if (i === 0 || i === 2) {
-        const p = n("span", "tree-plus", "+");
+        const p = mk("span", "tree-plus", "+");
         r1el.appendChild(p);
         setTimeout(() => p.classList.add("visible"), 0);
       }
@@ -534,38 +717,29 @@ async function animate(setup) {
     for (const nd of leafNodes) { nd.classList.add("visible"); await wait(80); }
     await wait(300);
 
-    // Color leaves by player
     const p1LeafNames = new Set(setup._p1Leaves.map((i) => i.name));
     for (let i = 0; i < 4; i++) {
       leafNodes[i].classList.add(p1LeafNames.has(leafData[i].name) ? "p1-leaf" : "p2-leaf");
     }
     await wait(300);
 
-    // ── Deal inventory ───────
-    const p1Inv = document.getElementById("p1Inv");
-    const p2Inv = document.getElementById("p2Inv");
-
+    // Inventory
     for (const item of setup.player1.inventory) {
-      const pill = n("div", "item-pill",
+      const pill = mk("div", "item-pill",
         `<span class="item-emoji">${item.emoji}</span><span class="item-text">${item.name}</span>`);
-      p1Inv.appendChild(pill);
-      await wait(30);
-      pill.classList.add("visible");
-      await wait(100);
+      document.getElementById("p1Inv").appendChild(pill);
+      await wait(30); pill.classList.add("visible"); await wait(100);
     }
     for (const item of setup.player2.inventory) {
-      const pill = n("div", "item-pill",
+      const pill = mk("div", "item-pill",
         `<span class="item-emoji">${item.emoji}</span><span class="item-text">${item.name}</span>`);
-      p2Inv.appendChild(pill);
-      await wait(30);
-      pill.classList.add("visible");
-      await wait(100);
+      document.getElementById("p2Inv").appendChild(pill);
+      await wait(30); pill.classList.add("visible"); await wait(100);
     }
     await wait(250);
 
-    // ── Deal recipes (separated by type) ──
+    // Recipes
     const realPairKeys = setup._realPairKeys;
-
     function splitRecipes(recipes) {
       const goal = [], decoy = [];
       for (const r of recipes) {
@@ -578,65 +752,27 @@ async function animate(setup) {
     const p1Split = splitRecipes(setup.player1.recipes);
     const p2Split = splitRecipes(setup.player2.recipes);
 
-    // P1 goal recipes
-    if (p1Split.goal.length > 0) {
-      showEl("p1GoalTitle");
-      const list = document.getElementById("p1GoalRecipes");
-      for (const r of p1Split.goal) {
-        const row = n("div", "recipe-row", recipeHTML(r));
-        list.appendChild(row);
-        await wait(30);
-        row.classList.add("visible");
-        await wait(90);
+    async function dealRecipes(split, goalTitleId, goalListId, decoyTitleId, decoyListId) {
+      if (split.goal.length > 0) {
+        showEl(goalTitleId);
+        const list = document.getElementById(goalListId);
+        for (const r of split.goal) {
+          const row = mk("div", "recipe-row", recipeHTML(r));
+          list.appendChild(row); await wait(30); row.classList.add("visible"); await wait(90);
+        }
       }
-    } else {
-      document.getElementById("p1GoalTitle").style.opacity = "0";
+      if (split.decoy.length > 0) {
+        showEl(decoyTitleId);
+        const list = document.getElementById(decoyListId);
+        for (const r of split.decoy) {
+          const row = mk("div", "recipe-row", recipeHTML(r));
+          list.appendChild(row); await wait(30); row.classList.add("visible"); await wait(90);
+        }
+      }
     }
 
-    // P1 decoy recipes
-    if (p1Split.decoy.length > 0) {
-      showEl("p1DecoyTitle");
-      const list = document.getElementById("p1DecoyRecipes");
-      for (const r of p1Split.decoy) {
-        const row = n("div", "recipe-row", recipeHTML(r));
-        list.appendChild(row);
-        await wait(30);
-        row.classList.add("visible");
-        await wait(90);
-      }
-    } else {
-      document.getElementById("p1DecoyTitle").style.opacity = "0";
-    }
-
-    // P2 goal recipes
-    if (p2Split.goal.length > 0) {
-      showEl("p2GoalTitle");
-      const list = document.getElementById("p2GoalRecipes");
-      for (const r of p2Split.goal) {
-        const row = n("div", "recipe-row", recipeHTML(r));
-        list.appendChild(row);
-        await wait(30);
-        row.classList.add("visible");
-        await wait(90);
-      }
-    } else {
-      document.getElementById("p2GoalTitle").style.opacity = "0";
-    }
-
-    // P2 decoy recipes
-    if (p2Split.decoy.length > 0) {
-      showEl("p2DecoyTitle");
-      const list = document.getElementById("p2DecoyRecipes");
-      for (const r of p2Split.decoy) {
-        const row = n("div", "recipe-row", recipeHTML(r));
-        list.appendChild(row);
-        await wait(30);
-        row.classList.add("visible");
-        await wait(90);
-      }
-    } else {
-      document.getElementById("p2DecoyTitle").style.opacity = "0";
-    }
+    await dealRecipes(p1Split, "p1GoalTitle", "p1GoalRecipes", "p1DecoyTitle", "p1DecoyRecipes");
+    await dealRecipes(p2Split, "p2GoalTitle", "p2GoalRecipes", "p2DecoyTitle", "p2DecoyRecipes");
 
     // JSON
     const clean = {
@@ -645,6 +781,7 @@ async function animate(setup) {
       player2: { inventory: setup.player2.inventory, recipes: setup.player2.recipes },
       techTree: setup.techTree,
       seed: setup.seed,
+      attempts: setup._attempts || 1,
     };
     document.getElementById("jsonPanel").textContent = JSON.stringify(clean, null, 2);
   } catch (e) {
@@ -664,9 +801,24 @@ function startGenerate(random) {
     ? Math.floor(Math.random() * 2 ** 32)
     : input.value !== "" ? parseInt(input.value) : undefined;
   if (random && seed != null) input.value = seed;
+
   document.getElementById("genBtn").disabled = true;
   document.getElementById("randBtn").disabled = true;
-  animate(generateGameSetup(seed));
+
+  const setup = generateConsistentGame(seed);
+
+  if (setup) {
+    updateStatsDisplay();
+    animate(setup);
+  } else {
+    clearStage();
+    const warn = document.getElementById("warningMsg");
+    warn.textContent = "Could not generate a consistent game after " + MAX_RETRIES + " attempts. Rule space is saturated. Try resetting.";
+    warn.style.display = "block";
+    document.getElementById("genBtn").disabled = false;
+    document.getElementById("randBtn").disabled = false;
+    updateStatsDisplay();
+  }
 }
 
 function togglePanel(id) {
@@ -674,6 +826,105 @@ function togglePanel(id) {
   e.style.display = e.style.display === "block" ? "none" : "block";
 }
 
+// ══════════════════════════════════════════════════
+//  TESTS
+// ══════════════════════════════════════════════════
+
+function runConsistencyTests() {
+  const results = [];
+  function assert(name, fn) {
+    try { fn(); results.push({ name, pass: true }); }
+    catch (e) { results.push({ name, pass: false, error: e.message }); }
+  }
+
+  // Save current state, reset for tests
+  const savedRules = new Map(rulesMap);
+  const savedGames = new Set(gamesSet);
+
+  assert("50 games, no two identical", () => {
+    resetConsistencyData();
+    const keys = new Set();
+    for (let i = 0; i < 50; i++) {
+      const g = generateConsistentGame();
+      if (!g) throw new Error("generation failed at game " + i);
+      const k = gameConfigKey(g);
+      if (keys.has(k)) throw new Error("duplicate at game " + i);
+      keys.add(k);
+    }
+  });
+
+  assert("50 games, no recipe contradictions across all games", () => {
+    resetConsistencyData();
+    const allRules = new Map();
+    for (let i = 0; i < 50; i++) {
+      const g = generateConsistentGame();
+      if (!g) throw new Error("generation failed at game " + i);
+      for (const r of getAllRecipes(g)) {
+        const key = pairKey(r.ingredients[0].name, r.ingredients[1].name);
+        const existing = allRules.get(key);
+        if (existing && existing !== r.result.name) {
+          throw new Error("game " + i + ": " + key + " = " + r.result.name + " vs " + existing);
+        }
+        allRules.set(key, r.result.name);
+      }
+    }
+  });
+
+  assert("Reset allows previously rejected configs", () => {
+    resetConsistencyData();
+    const g1 = generateConsistentGame(42);
+    if (!g1) throw new Error("first gen failed");
+    const key1 = gameConfigKey(g1);
+    // Seed 42 is now used — generating with 42 should give a different game (seed increments)
+    const g2 = generateConsistentGame(42);
+    if (!g2) throw new Error("second gen failed");
+    if (gameConfigKey(g2) === key1) throw new Error("should not be identical");
+    // Reset and try again — should get original seed 42 config back
+    resetConsistencyData();
+    const g3 = generateConsistentGame(42);
+    if (!g3) throw new Error("post-reset gen failed");
+    if (gameConfigKey(g3) !== key1) throw new Error("reset did not restore seed 42");
+  });
+
+  assert("Fake recipes are added to rulesMap", () => {
+    resetConsistencyData();
+    const g = generateConsistentGame(123);
+    if (!g) throw new Error("gen failed");
+    const realPairKeys = g._realPairKeys;
+    let fakesInRules = 0;
+    for (const r of getAllRecipes(g)) {
+      const key = pairKey(r.ingredients[0].name, r.ingredients[1].name);
+      if (!realPairKeys.has(key) && rulesMap.has(key)) {
+        fakesInRules++;
+      }
+    }
+    if (fakesInRules === 0) throw new Error("no fake recipes found in rulesMap");
+  });
+
+  // Restore previous state
+  rulesMap = savedRules;
+  gamesSet = savedGames;
+  saveRulesMap(rulesMap);
+  saveGamesSet(gamesSet);
+
+  return results;
+}
+
+function runAndShowTests() {
+  const results = runConsistencyTests();
+  const panel = document.getElementById("testPanel");
+  panel.style.display = "block";
+  panel.innerHTML = "<h3>Test Results</h3>" +
+    results.map(r =>
+      '<div class="test-row ' + (r.pass ? "test-pass" : "test-fail") + '">' +
+      (r.pass ? "\u2713" : "\u2717") + " " + r.name +
+      (r.error ? " \u2014 " + r.error : "") + "</div>"
+    ).join("");
+  updateStatsDisplay();
+}
+
+// Init
+updateStatsDisplay();
 startGenerate(true);
 </script>
 </body>
